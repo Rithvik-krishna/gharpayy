@@ -188,7 +188,7 @@ export function QuotationBuilder({ lead }: { lead: Lead }) {
     });
     // Auto-advance the lead into "negotiation" so the Impact Queue reflects
     // that a real offer is on the table (was previously stuck on first stage).
-    if (lead.stage === "new" || lead.stage === "contacted" || lead.stage === "tour-done") {
+    if (lead.stage === "new" || lead.stage === "contacted" || lead.stage === "qualified") {
       setLeadStage(lead.id, "negotiation");
     }
     window.open(waLink(lead.phone, sendMessage), "_blank", "noopener,noreferrer");
@@ -196,13 +196,13 @@ export function QuotationBuilder({ lead }: { lead: Lead }) {
     setOpen(false);
   };
 
-  /** Mark a quote as paid → instantly close the lead as booked so the Impact
+  /** Mark a quote as paid → instantly close the lead as won so the Impact
    *  Queue, Daily Action Queue and Journey Stepper reflect reality in one
    *  click (no separate stage dropdown needed). */
   const handleMarkPaid = (quoteId: string) => {
     setStatus(quoteId, "paid");
-    if (lead.stage !== "booked") setLeadStage(lead.id, "booked");
-    toast.success(`Marked paid · ${lead.name} is now booked`);
+    if (lead.stage !== "won") setLeadStage(lead.id, "won");
+    toast.success(`Marked paid · ${lead.name} is now won (booked)`);
   };
 
   return (

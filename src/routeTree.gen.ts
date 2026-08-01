@@ -84,6 +84,10 @@ import { Route as MytCalendarRouteImport } from './routes/myt/calendar'
 import { Route as MytBookingsRouteImport } from './routes/myt/bookings'
 import { Route as LeadsAddRouteImport } from './routes/leads.add'
 import { Route as AppSplatRouteImport } from './routes/app.$'
+import { Route as ApiLeadsRouteImport } from './routes/api.leads'
+import { Route as ApiInitRouteImport } from './routes/api.init'
+import { Route as ApiFollowupsRouteImport } from './routes/api.followups'
+import { Route as ApiAnalyticsRouteImport } from './routes/api.analytics'
 import { Route as AdminWarRoomRouteImport } from './routes/admin.war-room'
 import { Route as AdminVisitsRouteImport } from './routes/admin.visits'
 import { Route as AdminSupremeRouteImport } from './routes/admin.supreme'
@@ -102,7 +106,10 @@ import { Route as MytTourIdRouteImport } from './routes/myt/tour.$id'
 import { Route as MytTcmPerformanceRouteImport } from './routes/myt/tcm.performance'
 import { Route as MytTcmActionsRouteImport } from './routes/myt/tcm.actions'
 import { Route as MytFeedbackIdRouteImport } from './routes/myt/feedback.$id'
+import { Route as ApiLeadsIdRouteImport } from './routes/api.leads.$id'
+import { Route as ApiFollowupsIdRouteImport } from './routes/api.followups.$id'
 import { Route as MytTourIdReportRouteImport } from './routes/myt/tour.$id.report'
+import { Route as ApiLeadsIdActivitiesRouteImport } from './routes/api.leads.$id.activities'
 
 const ZoneBrainRoute = ZoneBrainRouteImport.update({
   id: '/zone-brain',
@@ -479,6 +486,26 @@ const AppSplatRoute = AppSplatRouteImport.update({
   path: '/app/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLeadsRoute = ApiLeadsRouteImport.update({
+  id: '/api/leads',
+  path: '/api/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiInitRoute = ApiInitRouteImport.update({
+  id: '/api/init',
+  path: '/api/init',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFollowupsRoute = ApiFollowupsRouteImport.update({
+  id: '/api/followups',
+  path: '/api/followups',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnalyticsRoute = ApiAnalyticsRouteImport.update({
+  id: '/api/analytics',
+  path: '/api/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminWarRoomRoute = AdminWarRoomRouteImport.update({
   id: '/war-room',
   path: '/war-room',
@@ -569,10 +596,25 @@ const MytFeedbackIdRoute = MytFeedbackIdRouteImport.update({
   path: '/myt/feedback/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLeadsIdRoute = ApiLeadsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiLeadsRoute,
+} as any)
+const ApiFollowupsIdRoute = ApiFollowupsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiFollowupsRoute,
+} as any)
 const MytTourIdReportRoute = MytTourIdReportRouteImport.update({
   id: '/report',
   path: '/report',
   getParentRoute: () => MytTourIdRoute,
+} as any)
+const ApiLeadsIdActivitiesRoute = ApiLeadsIdActivitiesRouteImport.update({
+  id: '/activities',
+  path: '/activities',
+  getParentRoute: () => ApiLeadsIdRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -627,6 +669,10 @@ export interface FileRoutesByFullPath {
   '/admin/supreme': typeof AdminSupremeRoute
   '/admin/visits': typeof AdminVisitsRoute
   '/admin/war-room': typeof AdminWarRoomRoute
+  '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/followups': typeof ApiFollowupsRouteWithChildren
+  '/api/init': typeof ApiInitRoute
+  '/api/leads': typeof ApiLeadsRouteWithChildren
   '/app/$': typeof AppSplatRoute
   '/leads/add': typeof LeadsAddRoute
   '/myt/bookings': typeof MytBookingsRoute
@@ -664,11 +710,14 @@ export interface FileRoutesByFullPath {
   '/myt/': typeof MytIndexRoute
   '/owner/': typeof OwnerIndexRoute
   '/supply-hub/': typeof SupplyHubIndexRoute
+  '/api/followups/$id': typeof ApiFollowupsIdRoute
+  '/api/leads/$id': typeof ApiLeadsIdRouteWithChildren
   '/myt/feedback/$id': typeof MytFeedbackIdRoute
   '/myt/tcm/actions': typeof MytTcmActionsRoute
   '/myt/tcm/performance': typeof MytTcmPerformanceRoute
   '/myt/tour/$id': typeof MytTourIdRouteWithChildren
   '/owner/media/$roomId': typeof OwnerMediaRoomIdRoute
+  '/api/leads/$id/activities': typeof ApiLeadsIdActivitiesRoute
   '/myt/tour/$id/report': typeof MytTourIdReportRoute
 }
 export interface FileRoutesByTo {
@@ -722,6 +771,10 @@ export interface FileRoutesByTo {
   '/admin/supreme': typeof AdminSupremeRoute
   '/admin/visits': typeof AdminVisitsRoute
   '/admin/war-room': typeof AdminWarRoomRoute
+  '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/followups': typeof ApiFollowupsRouteWithChildren
+  '/api/init': typeof ApiInitRoute
+  '/api/leads': typeof ApiLeadsRouteWithChildren
   '/app/$': typeof AppSplatRoute
   '/leads/add': typeof LeadsAddRoute
   '/myt/bookings': typeof MytBookingsRoute
@@ -759,11 +812,14 @@ export interface FileRoutesByTo {
   '/myt': typeof MytIndexRoute
   '/owner': typeof OwnerIndexRoute
   '/supply-hub': typeof SupplyHubIndexRoute
+  '/api/followups/$id': typeof ApiFollowupsIdRoute
+  '/api/leads/$id': typeof ApiLeadsIdRouteWithChildren
   '/myt/feedback/$id': typeof MytFeedbackIdRoute
   '/myt/tcm/actions': typeof MytTcmActionsRoute
   '/myt/tcm/performance': typeof MytTcmPerformanceRoute
   '/myt/tour/$id': typeof MytTourIdRouteWithChildren
   '/owner/media/$roomId': typeof OwnerMediaRoomIdRoute
+  '/api/leads/$id/activities': typeof ApiLeadsIdActivitiesRoute
   '/myt/tour/$id/report': typeof MytTourIdReportRoute
 }
 export interface FileRoutesById {
@@ -819,6 +875,10 @@ export interface FileRoutesById {
   '/admin/supreme': typeof AdminSupremeRoute
   '/admin/visits': typeof AdminVisitsRoute
   '/admin/war-room': typeof AdminWarRoomRoute
+  '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/followups': typeof ApiFollowupsRouteWithChildren
+  '/api/init': typeof ApiInitRoute
+  '/api/leads': typeof ApiLeadsRouteWithChildren
   '/app/$': typeof AppSplatRoute
   '/leads/add': typeof LeadsAddRoute
   '/myt/bookings': typeof MytBookingsRoute
@@ -856,11 +916,14 @@ export interface FileRoutesById {
   '/myt/': typeof MytIndexRoute
   '/owner/': typeof OwnerIndexRoute
   '/supply-hub/': typeof SupplyHubIndexRoute
+  '/api/followups/$id': typeof ApiFollowupsIdRoute
+  '/api/leads/$id': typeof ApiLeadsIdRouteWithChildren
   '/myt/feedback/$id': typeof MytFeedbackIdRoute
   '/myt/tcm/actions': typeof MytTcmActionsRoute
   '/myt/tcm/performance': typeof MytTcmPerformanceRoute
   '/myt/tour/$id': typeof MytTourIdRouteWithChildren
   '/owner/media/$roomId': typeof OwnerMediaRoomIdRoute
+  '/api/leads/$id/activities': typeof ApiLeadsIdActivitiesRoute
   '/myt/tour/$id/report': typeof MytTourIdReportRoute
 }
 export interface FileRouteTypes {
@@ -917,6 +980,10 @@ export interface FileRouteTypes {
     | '/admin/supreme'
     | '/admin/visits'
     | '/admin/war-room'
+    | '/api/analytics'
+    | '/api/followups'
+    | '/api/init'
+    | '/api/leads'
     | '/app/$'
     | '/leads/add'
     | '/myt/bookings'
@@ -954,11 +1021,14 @@ export interface FileRouteTypes {
     | '/myt/'
     | '/owner/'
     | '/supply-hub/'
+    | '/api/followups/$id'
+    | '/api/leads/$id'
     | '/myt/feedback/$id'
     | '/myt/tcm/actions'
     | '/myt/tcm/performance'
     | '/myt/tour/$id'
     | '/owner/media/$roomId'
+    | '/api/leads/$id/activities'
     | '/myt/tour/$id/report'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1012,6 +1082,10 @@ export interface FileRouteTypes {
     | '/admin/supreme'
     | '/admin/visits'
     | '/admin/war-room'
+    | '/api/analytics'
+    | '/api/followups'
+    | '/api/init'
+    | '/api/leads'
     | '/app/$'
     | '/leads/add'
     | '/myt/bookings'
@@ -1049,11 +1123,14 @@ export interface FileRouteTypes {
     | '/myt'
     | '/owner'
     | '/supply-hub'
+    | '/api/followups/$id'
+    | '/api/leads/$id'
     | '/myt/feedback/$id'
     | '/myt/tcm/actions'
     | '/myt/tcm/performance'
     | '/myt/tour/$id'
     | '/owner/media/$roomId'
+    | '/api/leads/$id/activities'
     | '/myt/tour/$id/report'
   id:
     | '__root__'
@@ -1108,6 +1185,10 @@ export interface FileRouteTypes {
     | '/admin/supreme'
     | '/admin/visits'
     | '/admin/war-room'
+    | '/api/analytics'
+    | '/api/followups'
+    | '/api/init'
+    | '/api/leads'
     | '/app/$'
     | '/leads/add'
     | '/myt/bookings'
@@ -1145,11 +1226,14 @@ export interface FileRouteTypes {
     | '/myt/'
     | '/owner/'
     | '/supply-hub/'
+    | '/api/followups/$id'
+    | '/api/leads/$id'
     | '/myt/feedback/$id'
     | '/myt/tcm/actions'
     | '/myt/tcm/performance'
     | '/myt/tour/$id'
     | '/owner/media/$roomId'
+    | '/api/leads/$id/activities'
     | '/myt/tour/$id/report'
   fileRoutesById: FileRoutesById
 }
@@ -1192,6 +1276,10 @@ export interface RootRouteChildren {
   VisitWarRoute: typeof VisitWarRoute
   WarRoomRoute: typeof WarRoomRoute
   ZoneBrainRoute: typeof ZoneBrainRoute
+  ApiAnalyticsRoute: typeof ApiAnalyticsRoute
+  ApiFollowupsRoute: typeof ApiFollowupsRouteWithChildren
+  ApiInitRoute: typeof ApiInitRoute
+  ApiLeadsRoute: typeof ApiLeadsRouteWithChildren
   AppSplatRoute: typeof AppSplatRoute
   MytBookingsRoute: typeof MytBookingsRoute
   MytCalendarRoute: typeof MytCalendarRoute
@@ -1759,6 +1847,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/leads': {
+      id: '/api/leads'
+      path: '/api/leads'
+      fullPath: '/api/leads'
+      preLoaderRoute: typeof ApiLeadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/init': {
+      id: '/api/init'
+      path: '/api/init'
+      fullPath: '/api/init'
+      preLoaderRoute: typeof ApiInitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/followups': {
+      id: '/api/followups'
+      path: '/api/followups'
+      fullPath: '/api/followups'
+      preLoaderRoute: typeof ApiFollowupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/analytics': {
+      id: '/api/analytics'
+      path: '/api/analytics'
+      fullPath: '/api/analytics'
+      preLoaderRoute: typeof ApiAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/war-room': {
       id: '/admin/war-room'
       path: '/war-room'
@@ -1885,12 +2001,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MytFeedbackIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/leads/$id': {
+      id: '/api/leads/$id'
+      path: '/$id'
+      fullPath: '/api/leads/$id'
+      preLoaderRoute: typeof ApiLeadsIdRouteImport
+      parentRoute: typeof ApiLeadsRoute
+    }
+    '/api/followups/$id': {
+      id: '/api/followups/$id'
+      path: '/$id'
+      fullPath: '/api/followups/$id'
+      preLoaderRoute: typeof ApiFollowupsIdRouteImport
+      parentRoute: typeof ApiFollowupsRoute
+    }
     '/myt/tour/$id/report': {
       id: '/myt/tour/$id/report'
       path: '/report'
       fullPath: '/myt/tour/$id/report'
       preLoaderRoute: typeof MytTourIdReportRouteImport
       parentRoute: typeof MytTourIdRoute
+    }
+    '/api/leads/$id/activities': {
+      id: '/api/leads/$id/activities'
+      path: '/activities'
+      fullPath: '/api/leads/$id/activities'
+      preLoaderRoute: typeof ApiLeadsIdActivitiesRouteImport
+      parentRoute: typeof ApiLeadsIdRoute
     }
   }
 }
@@ -1940,6 +2077,42 @@ const LeadsRouteChildren: LeadsRouteChildren = {
 }
 
 const LeadsRouteWithChildren = LeadsRoute._addFileChildren(LeadsRouteChildren)
+
+interface ApiFollowupsRouteChildren {
+  ApiFollowupsIdRoute: typeof ApiFollowupsIdRoute
+}
+
+const ApiFollowupsRouteChildren: ApiFollowupsRouteChildren = {
+  ApiFollowupsIdRoute: ApiFollowupsIdRoute,
+}
+
+const ApiFollowupsRouteWithChildren = ApiFollowupsRoute._addFileChildren(
+  ApiFollowupsRouteChildren,
+)
+
+interface ApiLeadsIdRouteChildren {
+  ApiLeadsIdActivitiesRoute: typeof ApiLeadsIdActivitiesRoute
+}
+
+const ApiLeadsIdRouteChildren: ApiLeadsIdRouteChildren = {
+  ApiLeadsIdActivitiesRoute: ApiLeadsIdActivitiesRoute,
+}
+
+const ApiLeadsIdRouteWithChildren = ApiLeadsIdRoute._addFileChildren(
+  ApiLeadsIdRouteChildren,
+)
+
+interface ApiLeadsRouteChildren {
+  ApiLeadsIdRoute: typeof ApiLeadsIdRouteWithChildren
+}
+
+const ApiLeadsRouteChildren: ApiLeadsRouteChildren = {
+  ApiLeadsIdRoute: ApiLeadsIdRouteWithChildren,
+}
+
+const ApiLeadsRouteWithChildren = ApiLeadsRoute._addFileChildren(
+  ApiLeadsRouteChildren,
+)
 
 interface MytTcmRouteChildren {
   MytTcmActionsRoute: typeof MytTcmActionsRoute
@@ -2005,6 +2178,10 @@ const rootRouteChildren: RootRouteChildren = {
   VisitWarRoute: VisitWarRoute,
   WarRoomRoute: WarRoomRoute,
   ZoneBrainRoute: ZoneBrainRoute,
+  ApiAnalyticsRoute: ApiAnalyticsRoute,
+  ApiFollowupsRoute: ApiFollowupsRouteWithChildren,
+  ApiInitRoute: ApiInitRoute,
+  ApiLeadsRoute: ApiLeadsRouteWithChildren,
   AppSplatRoute: AppSplatRoute,
   MytBookingsRoute: MytBookingsRoute,
   MytCalendarRoute: MytCalendarRoute,

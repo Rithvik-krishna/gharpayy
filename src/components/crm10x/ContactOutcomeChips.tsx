@@ -87,19 +87,19 @@ function stageChips(stage: LeadStage): Chip[] {
       { kind: "followup", hours: 24, priority: "medium", label: "FU tomorrow", icon: Calendar, tone: "border-border" },
     ];
   }
-  if (stage === "tour-scheduled") {
+  if (stage === "interested") {
     return [
       ...base,
       { kind: "call", outcome: "callback-requested", label: "Confirm visit", icon: MessageCircle, tone: "border-accent/40" },
-      { kind: "stage", to: "tour-done", label: "Mark toured", icon: CheckCircle2, tone: "border-success/40 text-success" },
+      { kind: "stage", to: "qualified", label: "Mark toured", icon: CheckCircle2, tone: "border-success/40 text-success" },
     ];
   }
-  if (stage === "tour-done" || stage === "negotiation") {
+  if (stage === "qualified" || stage === "negotiation") {
     return [
       { kind: "call", outcome: "answered", label: "Ready to book", icon: Flame, tone: "border-success/40 text-success" },
       { kind: "stage", to: "negotiation", label: "Negotiating", icon: MessageCircle, tone: "border-warning/40" },
-      { kind: "stage", to: "booked", label: "Booked", icon: CheckCircle2, tone: "border-success/40 text-success" },
-      { kind: "stage", to: "dropped", label: "Lost", icon: X, tone: "border-destructive/40 text-destructive" },
+      { kind: "stage", to: "won", label: "Booked", icon: CheckCircle2, tone: "border-success/40 text-success" },
+      { kind: "stage", to: "lost", label: "Lost", icon: X, tone: "border-destructive/40 text-destructive" },
       { kind: "followup", hours: 4, priority: "high", label: "FU in 4h", icon: Calendar, tone: "border-warning/40" },
     ];
   }

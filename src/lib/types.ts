@@ -5,11 +5,11 @@ export type ClientDecision = "booked" | "thinking" | "dropped" | null;
 export type LeadStage =
   | "new"
   | "contacted"
-  | "tour-scheduled"
-  | "tour-done"
+  | "interested"
+  | "qualified"
   | "negotiation"
-  | "booked"
-  | "dropped";
+  | "won"
+  | "lost";
 
 export interface TCM {
   id: string;
@@ -38,10 +38,19 @@ export interface Property {
   pricePerBed: number;
 }
 
+export interface LeadHealthResult {
+  score: number;
+  rating: "Poor" | "Average" | "Good" | "Excellent";
+  color: "destructive" | "warning" | "accent" | "success";
+  progress: number;
+}
+
 export interface Lead {
   id: string;
   name: string;
   phone: string;
+  email?: string;
+  company?: string;
   source: string;
   budget: number;
   moveInDate: string;
@@ -55,6 +64,8 @@ export interface Lead {
   responseSpeedMins: number; // first response time
   createdAt: string;
   updatedAt: string;
+  health?: LeadHealthResult;
+  summary?: string;
 }
 
 export interface PostTourUpdate {
@@ -94,7 +105,13 @@ export type ActivityKind =
   | "message_sent"
   | "call_logged"
   | "escalation"
-  | "stale_alert";
+  | "stale_alert"
+  | "call"
+  | "meeting"
+  | "email"
+  | "whatsapp"
+  | "note"
+  | "status_change";
 
 export interface ActivityLog {
   id: string;

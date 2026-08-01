@@ -40,14 +40,82 @@ function DashboardPage() {
     () => leads.map((l) => ({ ...l, confidence: liveConfidence(l, tours, now), intent: intentFor(liveConfidence(l, tours, now)) })),
     [leads, tours, now],
   );
-  const hotLeads = liveLeads.filter((l) => l.intent === "hot" && l.stage !== "booked" && l.stage !== "dropped");
+  
+  const totalLeads = leads.length;
+  const activeLeadsCount = leads.filter((l) => l.stage !== "won" && l.stage !== "lost").length;
+  const hotLeads = liveLeads.filter((l) => l.intent === "hot" && l.stage !== "won" && l.stage !== "lost");
   const incompleteTours = tours.filter((t) => t.status === "completed" && !t.postTour.filledAt);
   const todayTours = tours.filter((t) => t.status === "scheduled" && sameDay(+new Date(t.scheduledAt), now));
-  const booked = tours.filter((t) => t.decision === "booked").length;
-  const conversion = tours.length ? Math.round((booked / tours.length) * 100) : 0;
+  
+  const wonLeadsCount = leads.filter((l) => l.stage === "won").length;
+  const lostLeadsCount = leads.filter((l) => l.stage === "lost").length;
+  const qualifiedLeadsCount = leads.filter((l) => l.stage === "qualified").length;
+  
+  const conversion = totalLeads ? Math.round((wonLeadsCount / totalLeads) * 100) : 0;
   const overdueFu = followUps.filter((f) => !f.done && +new Date(f.dueAt) < now).length;
+  const upcomingFu = followUps.filter((f) => !f.done && +new Date(f.dueAt) >= now).length;
   const monthlyRevenue = bookings.reduce((s, b) => s + b.amount, 0);
   const unreadHandoffs = handoffs.filter((h) => !h.read && h.to === role).length;
+
+  const averageHealth = useMemo(() => {
+    if (!leads.length) return 0;
+    let total = 0;
+    leads.forEach((l) => {
+      let score = 0;
+      const lastUpdate = new Date(l.updatedAt);
+      const diffMs = now - lastUpdate.getTime();
+      const diffDays = diffMs / (1000 * 60 * 60 * 24);
+      if (diffDays <= 3) score += 30;
+      else if (diffDays <= 7) score += 15;
+
+      const stage = l.stage;
+      if (stage === "won") score += 20;
+      else if (stage === "negotiation") score += 18;
+      else if (stage === "qualified" || stage === "interested") score += 14;
+      else if (stage === "contacted") score += 8;
+      else if (stage === "new") score += 4;
+
+      const leadFollowUps = followUps.filter((f) => f.leadId === l.id && !f.done);
+      const hasOverdue = leadFollowUps.some((f) => new Date(f.dueAt).getTime() < now);
+      if (leadFollowUps.length > 0) {
+        if (!hasOverdue) score += 20;
+      } else {
+        score += 10;
+      }
+
+      const leadActivities = activities.filter((a) => a.leadId === l.id);
+      if (leadActivities.length >= 3) score += 20;
+      else if (leadActivities.length >= 1) score += 10;
+
+      const recentContacts = leadActivities.filter((a) => {
+        const isContact = ["call", "whatsapp", "email", "meeting", "tour_completed"].includes(a.kind);
+        const activityTime = new Date(a.ts);
+        const isUnder24h = now - activityTime.getTime() <= 24 * 60 * 60 * 1000;
+        return isContact && isUnder24h;
+      });
+      if (recentContacts.length > 0) score += 10;
+
+      total += score;
+    });
+    return Math.round(total / leads.length);
+  }, [leads, followUps, activities, now]);
+
+  const mostCommonSource = useMemo(() => {
+    if (!leads.length) return "N/A";
+    const counts: Record<string, number> = {};
+    leads.forEach((l) => {
+      counts[l.source] = (counts[l.source] || 0) + 1;
+    });
+    let maxSrc = "N/A";
+    let maxVal = 0;
+    Object.entries(counts).forEach(([src, val]) => {
+      if (val > maxVal) {
+        maxVal = val;
+        maxSrc = src;
+      }
+    });
+    return maxSrc;
+  }, [leads]);
 
   return (
     <AppShell>
@@ -77,13 +145,22 @@ function DashboardPage() {
           </Link>
         )}
 
-        {/* KPIs */}
+        {/* Analytics Grid Row 1 */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <KpiCard label="Active leads" value={liveLeads.filter((l) => l.stage !== "booked" && l.stage !== "dropped").length} sub={`${hotLeads.length} hot · live score`} />
-          <KpiCard label="Today's tours" value={todayTours.length} sub="Scheduled" tone="accent" />
-          <KpiCard label="Overdue follow-ups" value={overdueFu} sub={`${incompleteTours.length} post-tour pending`} tone={overdueFu || incompleteTours.length ? "destructive" : "default"} />
-          <KpiCard label="Conversion rate" value={`${conversion}%`} sub={`${booked} booked total`} tone="success" />
-          <KpiCard label="MRR closed" value={`₹${(monthlyRevenue / 1000).toFixed(0)}k`} sub={`${bookings.length} booking${bookings.length === 1 ? "" : "s"}`} tone="success" />
+          <KpiCard label="Total Leads" value={totalLeads} sub="Registered Leads" tone="default" />
+          <KpiCard label="Active Leads" value={activeLeadsCount} sub={`${hotLeads.length} hot leads`} tone="accent" />
+          <KpiCard label="Qualified Leads" value={qualifiedLeadsCount} sub="Stage: Qualified" tone="default" />
+          <KpiCard label="Won Leads" value={wonLeadsCount} sub="Stage: Won" tone="success" />
+          <KpiCard label="Lost Leads" value={lostLeadsCount} sub="Stage: Lost" tone="destructive" />
+        </div>
+
+        {/* Analytics Grid Row 2 */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <KpiCard label="Conversion Rate" value={`${conversion}%`} sub="Closed Won / Total" tone="success" />
+          <KpiCard label="Overdue Followups" value={overdueFu} sub="Action Required" tone={overdueFu ? "destructive" : "default"} />
+          <KpiCard label="Upcoming Reminders" value={upcomingFu} sub="Scheduled Followups" tone="default" />
+          <KpiCard label="Avg Lead Health" value={`${averageHealth}%`} sub="Weighted score" tone={averageHealth >= 70 ? "success" : averageHealth >= 40 ? "warning" : "destructive"} />
+          <KpiCard label="Top Lead Source" value={mostCommonSource} sub="Highest volume source" tone="accent" />
         </div>
 
         {/* Today's queue (top 5 quick view) */}

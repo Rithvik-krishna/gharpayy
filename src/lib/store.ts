@@ -32,6 +32,9 @@ interface AppState {
   sequences: ActiveSequence[];
   bookings: Booking[];
 
+  init: () => Promise<void>;
+  refreshLead: (leadId: string) => Promise<void>;
+
   setLeadStage: (leadId: string, stage: LeadStage) => void;
   setLeadIntent: (leadId: string, intent: Intent) => void;
   setLeadFollowUp: (leadId: string, dueAt: string, priority: FollowUp["priority"], reason?: string) => void;
@@ -88,7 +91,12 @@ export const useApp = create<AppState>((set, get) => ({
 
   selectedLeadId: null,
   selectedLeadTab: null,
-  selectLead: (id, tab = null) => set({ selectedLeadId: id, selectedLeadTab: tab }),
+  selectLead: (id, tab = null) => {
+    set({ selectedLeadId: id, selectedLeadTab: tab });
+    if (id) {
+      get().refreshLead(id);
+    }
+  },
 
   tcms: TCMS,
   properties: PROPERTIES,
@@ -100,6 +108,47 @@ export const useApp = create<AppState>((set, get) => ({
   sequences: SEQUENCES_INIT,
   bookings: [],
 
+  init: async () => {
+    try {
+      const res = await fetch("/api/init");
+      const data = await res.json();
+      if (data.success) {
+        set({
+          leads: data.data.leads,
+          activities: data.data.activities,
+          followUps: data.data.followUps,
+          tours: data.data.tours,
+          properties: data.data.properties,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to initialize state from API:", err);
+    }
+  },
+
+  refreshLead: async (leadId) => {
+    try {
+      const res = await fetch(`/api/leads/${leadId}`);
+      const data = await res.json();
+      if (data.success) {
+        set((s) => ({
+          leads: s.leads.map((l) =>
+            l.id === leadId
+              ? {
+                  ...l,
+                  ...data.data.lead,
+                  health: data.data.health,
+                  summary: data.data.summary,
+                }
+              : l
+          ),
+        }));
+      }
+    } catch (err) {
+      console.error("Failed to refresh lead from API:", err);
+    }
+  },
+
   setLeadStage: (leadId, stage) => {
     set((s) => ({
       leads: s.leads.map((l) =>
@@ -110,12 +159,28 @@ export const useApp = create<AppState>((set, get) => ({
       kind: "status_changed", actor: get().role, leadId,
       text: `Status changed to ${stage}`,
     });
+    
+    fetch(`/api/leads/${leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stage }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync stage:", err));
   },
 
   setLeadIntent: (leadId, intent) => {
     set((s) => ({
       leads: s.leads.map((l) => (l.id === leadId ? { ...l, intent } : l)),
     }));
+
+    fetch(`/api/leads/${leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ intent }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync intent:", err));
   },
 
   setLeadFollowUp: (leadId, dueAt, priority, reason = "Manual follow-up") => {
@@ -124,28 +189,67 @@ export const useApp = create<AppState>((set, get) => ({
     }));
     const lead = get().leads.find((l) => l.id === leadId);
     if (!lead) return;
+    
     const f: FollowUp = {
       id: uid("f"), leadId, tcmId: lead.assignedTcmId,
       dueAt, priority, reason, done: false,
     };
     set((s) => ({ followUps: [f, ...s.followUps] }));
     pushActivity(set, get, { kind: "follow_up_set", actor: get().role, leadId, text: `Follow-up set: ${reason}` });
+
+    fetch(`/api/followups`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        leadId,
+        tcmId: lead.assignedTcmId,
+        dueAt,
+        priority,
+        reason,
+      }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync follow-up:", err));
   },
 
   addLeadTag: (leadId, tag) => {
+    const lead = get().leads.find((l) => l.id === leadId);
+    if (!lead) return;
+    const nextTags = lead.tags.includes(tag) ? lead.tags : [...lead.tags, tag];
+    
     set((s) => ({
       leads: s.leads.map((l) =>
-        l.id === leadId && !l.tags.includes(tag) ? { ...l, tags: [...l.tags, tag] } : l,
+        l.id === leadId ? { ...l, tags: nextTags } : l,
       ),
     }));
+
+    fetch(`/api/leads/${leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tags: nextTags }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync tags:", err));
   },
 
   removeLeadTag: (leadId, tag) => {
+    const lead = get().leads.find((l) => l.id === leadId);
+    if (!lead) return;
+    const nextTags = lead.tags.filter((t) => t !== tag);
+
     set((s) => ({
       leads: s.leads.map((l) =>
-        l.id === leadId ? { ...l, tags: l.tags.filter((t) => t !== tag) } : l,
+        l.id === leadId ? { ...l, tags: nextTags } : l,
       ),
     }));
+
+    fetch(`/api/leads/${leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tags: nextTags }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync tags:", err));
   },
 
   scheduleTour: ({ leadId, propertyId, tcmId, scheduledAt }) => {
@@ -162,7 +266,7 @@ export const useApp = create<AppState>((set, get) => ({
     set((s) => ({
       tours: [tour, ...s.tours],
       leads: s.leads.map((l) =>
-        l.id === leadId ? { ...l, stage: "tour-scheduled", updatedAt: new Date().toISOString() } : l,
+        l.id === leadId ? { ...l, stage: "interested", updatedAt: new Date().toISOString() } : l,
       ),
     }));
     pushActivity(set, get, {
@@ -173,7 +277,6 @@ export const useApp = create<AppState>((set, get) => ({
       kind: "message_sent", actor: "system", leadId, tourId: tour.id,
       text: `Auto WhatsApp confirmation sent to ${lead.name}`,
     });
-    // Connector — Flow Ops scheduling earns assist; TCM is primary.
     const actorRole = get().role;
     const actorId = actorRole === "tcm" ? get().currentTcmId : actorRole;
     emitConnector({
@@ -188,6 +291,15 @@ export const useApp = create<AppState>((set, get) => ({
           ? [{ role: "tcm", id: tcmId }]
           : undefined,
     });
+
+    fetch(`/api/leads/${leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stage: "interested" }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync tour schedule:", err));
+
     return tour;
   },
 
@@ -209,7 +321,9 @@ export const useApp = create<AppState>((set, get) => ({
       ),
     }));
     const t = get().tours.find((x) => x.id === tourId);
-    if (t) pushActivity(set, get, { kind: "tour_scheduled", actor: get().role, leadId: t.leadId, tourId, text: "Tour rescheduled" });
+    if (t) {
+      pushActivity(set, get, { kind: "tour_scheduled", actor: get().role, leadId: t.leadId, tourId, text: "Tour rescheduled" });
+    }
   },
 
   completeTour: (tourId) => {
@@ -220,11 +334,10 @@ export const useApp = create<AppState>((set, get) => ({
         x.id === tourId ? { ...x, status: "completed", updatedAt: new Date().toISOString() } : x,
       ),
       leads: s.leads.map((l) =>
-        l.id === t.leadId ? { ...l, stage: "tour-done", updatedAt: new Date().toISOString() } : l,
+        l.id === t.leadId ? { ...l, stage: "qualified", updatedAt: new Date().toISOString() } : l,
       ),
     }));
     pushActivity(set, get, { kind: "tour_completed", actor: t.tcmId, leadId: t.leadId, tourId, text: "Tour marked completed" });
-    // Bridge → owner: every completed tour bumps the room's view counter
     const prop = get().properties.find((p) => p.id === t.propertyId);
     if (prop) pushTourViewToOwner(prop.name);
     const lead = get().leads.find((l) => l.id === t.leadId);
@@ -234,20 +347,28 @@ export const useApp = create<AppState>((set, get) => ({
       leadId: t.leadId, tourId, propertyId: t.propertyId,
       text: `${personName(t.tcmId, "TCM")} completed tour with ${lead?.name ?? "lead"}`,
     });
+
+    fetch(`/api/leads/${t.leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stage: "qualified" }),
+    })
+      .then(() => get().refreshLead(t.leadId))
+      .catch((err) => console.error("Failed to sync tour completion:", err));
   },
 
   setDecision: (tourId, decision) => {
     const t = get().tours.find((x) => x.id === tourId);
     if (!t) return;
+    const finalStage = decision === "booked" ? "won" : decision === "dropped" ? "lost" : "negotiation";
+    
     set((s) => ({
       tours: s.tours.map((x) => (x.id === tourId ? { ...x, decision, updatedAt: new Date().toISOString() } : x)),
       leads: s.leads.map((l) =>
         l.id === t.leadId
           ? {
               ...l,
-              stage:
-                decision === "booked" ? "booked" :
-                decision === "dropped" ? "dropped" : "negotiation",
+              stage: finalStage,
               updatedAt: new Date().toISOString(),
             }
           : l,
@@ -257,6 +378,14 @@ export const useApp = create<AppState>((set, get) => ({
       kind: "decision_logged", actor: t.tcmId, leadId: t.leadId, tourId,
       text: `Decision: ${decision ?? "—"}`,
     });
+
+    fetch(`/api/leads/${t.leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stage: finalStage }),
+    })
+      .then(() => get().refreshLead(t.leadId))
+      .catch((err) => console.error("Failed to sync decision stage:", err));
   },
 
   updatePostTour: (tourId, patch) => {
@@ -305,8 +434,6 @@ export const useApp = create<AppState>((set, get) => ({
         set((s) => ({ followUps: [f, ...s.followUps] }));
       }
     }
-    // Bridge → Owner: every NEW objection logged here pushes a demand-signal
-    // record into the Owner store so the owner's bars reflect real team activity.
     if (next.objection && next.objection !== prevObjection) {
       const prop = get().properties.find((p) => p.id === t.propertyId);
       const tcm = get().tcms.find((m) => m.id === t.tcmId);
@@ -323,14 +450,51 @@ export const useApp = create<AppState>((set, get) => ({
 
   addNote: (leadId, note, tourId) => {
     pushActivity(set, get, { kind: "note_added", actor: get().role, leadId, tourId, text: note });
+    
+    fetch(`/api/leads/${leadId}/activities`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "note",
+        actor: get().role,
+        text: note,
+        tourId,
+      }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync note:", err));
   },
 
   logCall: (leadId) => {
     pushActivity(set, get, { kind: "call_logged", actor: get().role, leadId, text: "Call logged" });
+
+    fetch(`/api/leads/${leadId}/activities`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "call",
+        actor: get().role,
+        text: "Call logged",
+      }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync call:", err));
   },
 
   sendMessage: (leadId, text) => {
     pushActivity(set, get, { kind: "message_sent", actor: get().role, leadId, text: `Message: ${text}` });
+
+    fetch(`/api/leads/${leadId}/activities`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "whatsapp",
+        actor: get().role,
+        text: `Message: ${text}`,
+      }),
+    })
+      .then(() => get().refreshLead(leadId))
+      .catch((err) => console.error("Failed to sync message:", err));
   },
 
   completeFollowUp: (followUpId) => {
@@ -341,6 +505,13 @@ export const useApp = create<AppState>((set, get) => ({
       leads: s.leads.map((l) => (l.id === f.leadId ? { ...l, nextFollowUpAt: null } : l)),
     }));
     pushActivity(set, get, { kind: "follow_up_done", actor: f.tcmId, leadId: f.leadId, tourId: f.tourId, text: `Follow-up done: ${f.reason}` });
+
+    fetch(`/api/followups/${followUpId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+    })
+      .then(() => get().refreshLead(f.leadId))
+      .catch((err) => console.error("Failed to sync follow-up complete:", err));
   },
 
   addFollowUp: (input) => {
@@ -529,6 +700,25 @@ export const useApp = create<AppState>((set, get) => ({
       kind: "lead_created", actor: get().role, leadId: lead.id,
       text: `Lead created · ${lead.name} (${lead.preferredArea})`,
     });
+
+    // Background sync to backend API
+    fetch("/api/leads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lead),
+    })
+      .then((res) => res.json())
+      .then((resData) => {
+        if (resData.success) {
+          // Replace temporary client-side ID with backend ID
+          set((s) => ({
+            leads: s.leads.map((l) => (l.id === lead.id ? resData.data : l)),
+          }));
+          get().refreshLead(resData.data.id);
+        }
+      })
+      .catch((err) => console.error("Failed to sync new lead:", err));
+
     return lead;
   },
 }));

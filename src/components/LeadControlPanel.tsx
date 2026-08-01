@@ -63,6 +63,29 @@ export function LeadControlPanel() {
 
   const lead = useMemo(() => leads.find((l) => l.id === selectedLeadId) ?? null, [leads, selectedLeadId]);
 
+  const [fuDate, setFuDate] = useState("");
+  const [fuPriority, setFuPriority] = useState<"high" | "medium" | "low">("medium");
+  const [fuNotes, setFuNotes] = useState("");
+
+  const toLocal = (isoString: string) => {
+    try {
+      const d = new Date(isoString);
+      // Format as YYYY-MM-DDTHH:MM local format for input
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    } catch {
+      return "";
+    }
+  };
+
+  useEffect(() => {
+    if (lead) {
+      setFuDate(lead.nextFollowUpAt ? toLocal(lead.nextFollowUpAt) : "");
+      setFuPriority("medium");
+      setFuNotes("");
+    }
+  }, [lead]);
+
   // Mark handoffs read when this lead opens
   useEffect(() => {
     if (selectedLeadId) markHandoffsRead(selectedLeadId);
@@ -196,6 +219,47 @@ export function LeadControlPanel() {
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto scrollbar-thin">
+          {/* Lead Health Score & AI Co-Pilot Summary */}
+          {lead && (
+            <div className="mx-5 mt-4 p-4 rounded-xl border border-border bg-muted/40 space-y-3.5">
+              {/* Health Score */}
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">Lead Health Score</span>
+                  <span className={`font-mono font-bold px-1.5 py-0.5 rounded text-[10px] uppercase ${
+                    lead.health?.color === "success" ? "bg-success/10 text-success border border-success/20" :
+                    lead.health?.color === "warning" ? "bg-warning/15 text-warning-foreground border border-warning/30" :
+                    lead.health?.color === "accent" ? "bg-accent/10 text-accent border border-accent/20" :
+                    "bg-destructive/10 text-destructive border border-destructive/20"
+                  }`}>
+                    {lead.health?.rating || "Calculating..."} ({lead.health?.score ?? 50}/100)
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-muted overflow-hidden border border-border/80">
+                  <div 
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      lead.health?.color === "success" ? "bg-success" :
+                      lead.health?.color === "warning" ? "bg-warning" :
+                      lead.health?.color === "accent" ? "bg-accent" :
+                      "bg-destructive"
+                    }`}
+                    style={{ width: `${lead.health?.score ?? 50}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* AI Summary */}
+              <div className="pt-2 border-t border-border/40">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1 flex items-center gap-1">
+                  <Sparkles className="h-3 w-3 text-accent animate-pulse" /> AI Co-Pilot Summary
+                </div>
+                <p className="text-xs text-foreground/90 leading-relaxed font-sans bg-background/50 p-2.5 rounded-lg border border-border/30">
+                  {lead.summary || "Analyzing lead profile and timeline..."}
+                </p>
+              </div>
+            </div>
+          )}
+
           <Tabs value={tab} onValueChange={setTab} className="px-5 py-4">
             {/* Primary actions live inside each tab (CommandActions in Impact,
                 deep dialogs in Tour / Quote / Check-in). The sticky shortcut
@@ -209,7 +273,7 @@ export function LeadControlPanel() {
               <TabsTrigger value="best-fit" className="text-xs">Best Fit</TabsTrigger>
               <TabsTrigger value="control" className="text-xs">Control</TabsTrigger>
               <TabsTrigger value="handoff" className="text-xs">Handoff</TabsTrigger>
-              <TabsTrigger value="log" className="text-xs">Log</TabsTrigger>
+              <TabsTrigger value="log" className="text-xs">Timeline</TabsTrigger>
             </TabsList>
 
             <TabsContent value="impact" className="space-y-4 pt-4">
@@ -256,9 +320,9 @@ export function LeadControlPanel() {
                 <Select value={lead.stage} onValueChange={(v) => {
                   const prev = lead.stage;
                   setLeadStage(lead.id, v as LeadStage);
-                  if (v === "dropped") {
-                    toast("Marked dropped", {
-                      description: `${lead.name} → dropped`,
+                  if (v === "lost") {
+                    toast("Marked lost", {
+                      description: `${lead.name} → lost`,
                       action: {
                         label: "Undo",
                         onClick: () => { setLeadStage(lead.id, prev); toast.success("Restored"); },
@@ -271,7 +335,7 @@ export function LeadControlPanel() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(["new","contacted","tour-scheduled","tour-done","negotiation","booked","dropped"] as LeadStage[]).map((s) => (
+                    {(["new","contacted","interested","qualified","negotiation","won","lost"] as LeadStage[]).map((s) => (
                       <SelectItem key={s} value={s} className="text-sm capitalize">{s.replace("-", " ")}</SelectItem>
                     ))}
                   </SelectContent>
@@ -324,41 +388,68 @@ export function LeadControlPanel() {
                 </div>
               </Section>
 
-              <Section title="Follow-up engine">
-                <div className="grid grid-cols-2 gap-2">
+              <Section title="Follow-up Reminder System">
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Date & Time</Label>
+                      <Input
+                        type="datetime-local"
+                        value={fuDate}
+                        onChange={(e) => setFuDate(e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Priority</Label>
+                      <Select
+                        value={fuPriority}
+                        onValueChange={(v: any) => setFuPriority(v)}
+                      >
+                        <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="high">High</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="low">Low</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                   <div>
-                    <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Next follow-up</Label>
+                    <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Reminder Notes</Label>
                     <Input
-                      key={lead.id}
-                      type="datetime-local"
-                      defaultValue={lead.nextFollowUpAt ? toLocal(lead.nextFollowUpAt) : ""}
-                      onChange={(e) => {
-                        if (!e.target.value) return;
-                        setLeadFollowUp(lead.id, new Date(e.target.value).toISOString(), priorityFor(lead.confidence));
-                      }}
+                      placeholder="Add reminder details (e.g. callback about pricing)"
+                      value={fuNotes}
+                      onChange={(e) => setFuNotes(e.target.value)}
                       className="h-9 text-sm"
                     />
                   </div>
-                  <div>
-                    <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Priority</Label>
-                    <Select
-                      value={lead.intent === "hot" ? "high" : lead.intent === "warm" ? "medium" : "low"}
-                      onValueChange={(v) => setLeadIntent(lead.id, v === "high" ? "hot" : v === "medium" ? "warm" : "cold")}
-                    >
-                      <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="high">Hot</SelectItem>
-                        <SelectItem value="medium">Warm</SelectItem>
-                        <SelectItem value="low">Cold</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      if (!fuDate) {
+                        toast.error("Please select a follow-up date");
+                        return;
+                      }
+                      setLeadFollowUp(lead.id, new Date(fuDate).toISOString(), fuPriority, fuNotes || "Scheduled follow-up");
+                      toast.success("Follow-up reminder set");
+                    }}
+                    className="w-full bg-accent text-accent-foreground hover:bg-accent/95 text-xs h-8"
+                  >
+                    Set Follow-up Reminder
+                  </Button>
+                  
+                  {lead.nextFollowUpAt && (
+                    <div className="text-[11px] text-muted-foreground border-t border-border/40 pt-2 flex items-center justify-between">
+                      <span>Due {mounted ? formatDistanceToNow(new Date(lead.nextFollowUpAt), { addSuffix: true }) : "soon"}</span>
+                      {new Date(lead.nextFollowUpAt).getTime() < Date.now() && (
+                        <span className="text-destructive font-semibold flex items-center gap-1">
+                          <AlertTriangle className="h-3 w-3" /> Overdue
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {lead.nextFollowUpAt && (
-                  <div className="text-[11px] text-muted-foreground">
-                    Due {mounted ? formatDistanceToNow(new Date(lead.nextFollowUpAt), { addSuffix: true }) : "soon"}
-                  </div>
-                )}
               </Section>
 
               <Section title="Notes & signals">
@@ -680,7 +771,7 @@ export function LeadControlPanel() {
                     )}
 
                     {/* Close deal — one click, blocks the bed, fires the booking */}
-                    {lead.stage !== "booked" && (
+                    {lead.stage !== "won" && (
                       <Button
                         size="lg" className="w-full bg-success text-success-foreground hover:bg-success/90"
                         onClick={() => {
@@ -700,7 +791,7 @@ export function LeadControlPanel() {
                         <IndianRupee className="h-4 w-4 mr-1.5" /> Close deal · ₹{((prop?.pricePerBed ?? 12000) / 1000).toFixed(0)}k/mo
                       </Button>
                     )}
-                    {lead.stage === "booked" && (
+                    {lead.stage === "won" && (
                       <div className="rounded-lg border border-success/40 bg-success/10 p-3 flex items-center gap-2 text-sm">
                         <CheckCircle2 className="h-5 w-5 text-success" />
                         <span className="font-semibold text-success">Booked.</span>
@@ -719,24 +810,58 @@ export function LeadControlPanel() {
               </Section>
             </TabsContent>
 
-            {/* ACTIVITY LOG */}
+            {/* ACTIVITY TIMELINE */}
             <TabsContent value="log" className="pt-4">
-              <Section title="Activity log (auto)">
-                <div className="space-y-2">
+              <Section title="Activity Timeline">
+                <div className="relative border-l border-border/80 pl-4 ml-2 space-y-4 py-2">
                   {leadActivities.length === 0 && (
-                    <div className="text-xs text-muted-foreground">No activity yet.</div>
+                    <div className="text-xs text-muted-foreground">No activity history recorded yet.</div>
                   )}
-                  {leadActivities.map((a) => (
-                    <div key={a.id} className="flex gap-2 text-xs border-l-2 border-border pl-3 py-1">
-                      <ActivityIcon className="h-3 w-3 mt-0.5 text-muted-foreground shrink-0" />
-                      <div className="flex-1">
-                        <div className="text-foreground">{a.text}</div>
-                        <div className="text-muted-foreground text-[10px] mt-0.5">
-                          {format(new Date(a.ts), "MMM d, p")} · {a.actor === "system" ? "system" : tcms.find((t) => t.id === a.actor)?.name ?? a.actor}
+                  {leadActivities.map((a) => {
+                    let icon = "📝";
+                    let color = "bg-muted text-muted-foreground border-border";
+                    if (a.kind === "call" || a.kind === "call_logged") {
+                      icon = "☎";
+                      color = "bg-success/15 text-success border-success/30";
+                    } else if (a.kind === "whatsapp" || a.kind === "message_sent") {
+                      icon = "💬";
+                      color = "bg-accent/15 text-accent border-accent/30";
+                    } else if (a.kind === "email") {
+                      icon = "✉";
+                      color = "bg-info/15 text-info border-info/30";
+                    } else if (a.kind === "tour_scheduled" || a.kind === "tour_completed" || a.kind === "tour_cancelled") {
+                      icon = "🤝";
+                      color = "bg-indigo-500/15 text-indigo-500 border-indigo-500/30";
+                    } else if (a.kind === "status_changed" || a.kind === "status_change") {
+                      icon = "🔄";
+                      color = "bg-warning/15 text-warning-foreground border-warning/30";
+                    } else if (a.kind === "lead_created") {
+                      icon = "🎉";
+                      color = "bg-success/15 text-success border-success/30";
+                    }
+
+                    return (
+                      <div key={a.id} className="relative flex gap-3 text-xs">
+                        {/* Dot indicator */}
+                        <div className={`absolute -left-[24px] mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border text-[9px] font-mono shadow-sm bg-card ${color}`}>
+                          {icon}
+                        </div>
+                        <div className="flex-1 space-y-0.5 bg-card/60 p-2 rounded-lg border border-border/40">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">{a.text}</span>
+                            <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                              {format(new Date(a.ts), "MMM d, p")}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                            <span>Actor: <span className="capitalize text-foreground/80 font-medium">{a.actor === "system" ? "system" : tcms.find((t) => t.id === a.actor)?.name ?? a.actor}</span></span>
+                            <span>·</span>
+                            <span>Type: <span className="capitalize text-foreground/80 font-medium">{a.kind.replace("_", " ")}</span></span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </Section>
             </TabsContent>

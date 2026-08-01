@@ -130,7 +130,7 @@ export function useImpactStateForLead(lead: Lead | null | undefined) {
       .filter((q) => q.leadId === lead.id)
       .sort((a, b) => +new Date(b.sentAt) - +new Date(a.sentAt))[0];
     let column: ColumnKey = "inbox";
-    if (lead.stage === "booked") column = "booked";
+    if (lead.stage === "won") column = "booked";
     else if (lastQuote && (lastQuote.status === "sent" || lastQuote.status === "paid")) column = "quoted";
     else if (openTour && isToday(openTour.scheduledAt)) column = "onTour";
     else if (openTour) column = "scheduled";
@@ -199,7 +199,7 @@ export function ImpactQueue() {
         .sort((a, b) => +new Date(b.sentAt) - +new Date(a.sentAt))[0];
 
       let column: ColumnKey = "inbox";
-      if (lead.stage === "booked") column = "booked";
+      if (lead.stage === "won") column = "booked";
       else if (lastQuote && (lastQuote.status === "sent" || lastQuote.status === "paid")) column = "quoted";
       else if (openTour && isToday(openTour.scheduledAt)) column = "onTour";
       else if (openTour) column = "scheduled";
@@ -217,7 +217,7 @@ export function ImpactQueue() {
       if (onlyTourToday && !(e.openTour && isToday(e.openTour.scheduledAt))) return false;
       if (onlyQuotePending && !(e.lastQuote?.status === "sent")) return false;
       // Hide closed deals unless filtering by booked column
-      if (e.lead.stage === "dropped") return false;
+      if (e.lead.stage === "lost") return false;
       return true;
     });
   }, [enriched, onlyOverdue, onlyTourToday, onlyQuotePending]);
@@ -503,7 +503,7 @@ function LeadRow({
   const colMeta = COLUMNS.find((c) => c.key === column)!;
   const setLeadStage = useApp((s) => s.setLeadStage);
   const STAGES: Lead["stage"][] = [
-    "new", "contacted", "tour-scheduled", "tour-done", "negotiation", "booked",
+    "new", "contacted", "interested", "qualified", "negotiation", "won",
   ];
   const idx = Math.max(0, STAGES.indexOf(lead.stage));
   const shift = (dir: -1 | 1, e: React.MouseEvent) => {
@@ -744,7 +744,7 @@ export function CommandActions({
       if (mins < 60 * 4) return "tour-reminder";
       return "tour-confirm";
     }
-    if (lead.stage === "dropped") return "revival";
+    if (lead.stage === "lost") return "revival";
     return "first-touch";
   }, [lead.stage, lastQuote, openTour, mounted, now]);
 
@@ -831,8 +831,8 @@ export function CommandActions({
           </button>
         ))}
         <span className="mx-1">·</span>
-        {lead.stage !== "dropped" && (
-          <button onClick={() => { setLeadStage(lead.id, "dropped"); toast("Lead dropped"); }}
+        {lead.stage !== "lost" && (
+          <button onClick={() => { setLeadStage(lead.id, "lost"); toast("Lead lost"); }}
             className="px-2 py-0.5 rounded-full border border-border hover:text-danger">
             Drop
           </button>

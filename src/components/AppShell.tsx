@@ -88,6 +88,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   }, [bookings, mounted, awardXp, registerBooking]);
 
+  // Hydrate store from database on startup
+  const initStore = useApp((s) => s.init);
+  useEffect(() => {
+    initStore();
+  }, [initStore]);
+
   // Daily rollover for the active user.
   useEffect(() => {
     if (!mounted) return;

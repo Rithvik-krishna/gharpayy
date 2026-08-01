@@ -28,11 +28,11 @@ export const Route = createFileRoute("/easy")({
 const STAGE_STYLE: Record<LeadStage, string> = {
   "new":              "bg-blue-500/15 text-blue-600 border-blue-500/30",
   "contacted":        "bg-sky-500/15 text-sky-600 border-sky-500/30",
-  "tour-scheduled":   "bg-indigo-500/15 text-indigo-600 border-indigo-500/30",
-  "tour-done":        "bg-amber-500/15 text-amber-600 border-amber-500/30",
+  "interested":       "bg-indigo-500/15 text-indigo-600 border-indigo-500/30",
+  "qualified":        "bg-amber-500/15 text-amber-600 border-amber-500/30",
   "negotiation":      "bg-orange-500/15 text-orange-600 border-orange-500/30",
-  "booked":           "bg-green-500/15 text-green-600 border-green-500/30",
-  "dropped":          "bg-zinc-500/15 text-zinc-500 border-zinc-500/30",
+  "won":              "bg-green-500/15 text-green-600 border-green-500/30",
+  "lost":             "bg-zinc-500/15 text-zinc-500 border-zinc-500/30",
 };
 const INTENT_STYLE: Record<Intent, string> = {
   hot:  "bg-red-500/15 text-red-600 border-red-500/30",
@@ -49,11 +49,11 @@ function isOrphan(l: Lead): boolean {
 const NEXT_PROMPT: Record<LeadStage, string> = {
   "new":            "Call now → confirm budget + area",
   "contacted":      "Schedule tour within 24h",
-  "tour-scheduled": "Confirm tour 2h before",
-  "tour-done":      "Send quotation today",
+  "interested":     "Confirm tour 2h before",
+  "qualified":      "Send quotation today",
   "negotiation":    "Close objection · follow up tomorrow",
-  "booked":         "Collect token + share onboarding",
-  "dropped":        "Mark reason + add to revival sequence",
+  "won":            "Collect token + share onboarding",
+  "lost":           "Mark reason + add to revival sequence",
 };
 
 function EasyMode() {
@@ -146,9 +146,9 @@ function EasyMode() {
               window.open(`https://wa.me/${l.phone.replace(/\D/g, "")}`, "_blank");
               toast.success("WhatsApp opened");
             }}
-            onVisit={() => handleStageChange(l, "tour-scheduled")}
+            onVisit={() => handleStageChange(l, "interested")}
             onHot={() => { setIntent(l.id, "hot"); toast.success(`${l.name} marked HOT`); }}
-            onToken={() => handleStageChange(l, "booked")}
+            onToken={() => handleStageChange(l, "won")}
             onAssign={() => {
               const r = autoAssign(l.id);
               toast.success(`Assigned to ${tcmName(r.tcmId)}`);

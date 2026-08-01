@@ -26,24 +26,24 @@ export function StageBadge({ stage }: { stage: LeadStage }) {
   const map: Record<LeadStage, string> = {
     "new": "bg-info/10 text-info border-info/20",
     "contacted": "bg-secondary text-secondary-foreground border-border",
-    "tour-scheduled": "bg-accent/10 text-accent border-accent/30",
-    "tour-done": "bg-success/10 text-success border-success/20",
+    "interested": "bg-indigo-500/10 text-indigo-500 border-indigo-500/20",
+    "qualified": "bg-teal-500/10 text-teal-500 border-teal-500/20",
     "negotiation": "bg-warning/15 text-warning-foreground border-warning/30",
-    "booked": "bg-success text-success-foreground border-transparent",
-    "dropped": "bg-muted text-muted-foreground border-border",
+    "won": "bg-success text-success-foreground border-transparent",
+    "lost": "bg-muted text-muted-foreground border-border",
   };
   const label: Record<LeadStage, string> = {
     "new": "New",
     "contacted": "Contacted",
-    "tour-scheduled": "Tour Scheduled",
-    "tour-done": "Tour Done",
+    "interested": "Interested",
+    "qualified": "Qualified",
     "negotiation": "Negotiation",
-    "booked": "Booked",
-    "dropped": "Dropped",
+    "won": "Won",
+    "lost": "Lost",
   };
   return (
     <span className={cn("inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium", map[stage])}>
-      {label[stage]}
+      {label[stage] || stage}
     </span>
   );
 }
