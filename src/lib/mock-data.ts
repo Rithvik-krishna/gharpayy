@@ -13,6 +13,11 @@ const addHours = (d: Date, n: number) => {
   x.setHours(x.getHours() + n);
   return x;
 };
+const addMinutes = (d: Date, n: number) => {
+  const x = new Date(d);
+  x.setMinutes(x.getMinutes() + n);
+  return x;
+};
 const at = (d: Date, h: number, m = 0) => {
   const x = new Date(d);
   x.setHours(h, m, 0, 0);
