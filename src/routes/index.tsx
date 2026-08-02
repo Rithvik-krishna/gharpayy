@@ -21,7 +21,7 @@ export const Route = createFileRoute("/")({
 });
 
 function DashboardPage() {
-  const { leads, tours, followUps, properties, role, currentTcmId, selectLead, bookings, handoffs } = useApp();
+  const { leads, tours, followUps, activities, properties, role, currentTcmId, selectLead, bookings, handoffs } = useApp();
   const [now, mounted] = useMountedNow();
 
   const filterTcm = role === "tcm" ? currentTcmId : undefined;
