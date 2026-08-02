@@ -12,8 +12,28 @@ The project has been refactored from a mock client-side application into a serve
 ## Architecture
 The application adopts a **Controller → Service → Repository** structural pattern:
 *   **Controller Layer (`src/server/controllers.ts`)**: Handles incoming HTTP request parsing, executes validation with Zod schemas, and returns formatted responses.
-*   **Service Layer (`src/server/services.ts`)**: Orchestrates business logic, including lead health score calculations, text-based summaries, and analytics metrics aggregation.
+*   **Service Layer (`src/server/services.ts`)**: Orchestrates business logic, including lead health score calculations, text-based summaries, and analytics metrics aggregation. Business rules remain independent of the HTTP layer and the persistence layer, making them reusable and easier to test.
 *   **Repository Layer (`src/server/repositories.ts`)**: Abstracted interface for data access. Isolates database reads and writes.
+
+### Architectural Diagram
+```text
+Client (React / Zustand Store)
+               │
+               ▼
+      TanStack API Routes
+               │
+               ▼
+          Controllers
+               │
+               ▼
+           Services
+               │
+               ▼
+         Repositories
+               │
+               ▼
+         JSON Database
+```
 
 ---
 
@@ -25,32 +45,32 @@ The application adopts a **Controller → Service → Repository** structural pa
 
 ## API Layer
 API routes are implemented as TanStack Route files utilizing the modern `createFileRoute` server handler pattern:
-*   `GET /api/init` ([api.init.ts](file:///c:/Users/Hp/Desktop/gharpay/src/routes/api.init.ts)): Hydrates client state with seeded records and calculates initial lead health scores.
-*   `GET /api/leads` / `POST /api/leads` ([api.leads.ts](file:///c:/Users/Hp/Desktop/gharpay/src/routes/api.leads.ts)): Collection endpoints.
-*   `GET /api/leads/$id` / `PATCH /api/leads/$id` / `DELETE /api/leads/$id` ([api.leads.$id.ts](file:///c:/Users/Hp/Desktop/gharpay/src/routes/api.leads.$id.ts)): Individual record management.
-*   `GET /api/leads/$id/activities` / `POST /api/leads/$id/activities` ([api.leads.$id.activities.ts](file:///c:/Users/Hp/Desktop/gharpay/src/routes/api.leads.$id.activities.ts)): Timeline events log endpoints.
-*   `GET /api/followups` / `POST /api/followups` ([api.followups.ts](file:///c:/Users/Hp/Desktop/gharpay/src/routes/api.followups.ts)): Reminder list and creation endpoints.
-*   `PATCH /api/followups/$id` ([api.followups.$id.ts](file:///c:/Users/Hp/Desktop/gharpay/src/routes/api.followups.$id.ts)): Marks follow-up task complete.
-*   `GET /api/analytics` ([api.analytics.ts](file:///c:/Users/Hp/Desktop/gharpay/src/routes/api.analytics.ts)): Aggregates dashboard analytics.
+*   `GET /api/init` (`src/routes/api.init.ts`): Hydrates client state with seeded records and calculates initial lead health scores.
+*   `GET /api/leads` / `POST /api/leads` (`src/routes/api.leads.ts`): Collection endpoints.
+*   `GET /api/leads/$id` / `PATCH /api/leads/$id` / `DELETE /api/leads/$id` (`src/routes/api.leads.$id.ts`): Individual record management.
+*   `GET /api/leads/$id/activities` / `POST /api/leads/$id/activities` (`src/routes/api.leads.$id.activities.ts`): Timeline events log endpoints.
+*   `GET /api/followups` / `POST /api/followups` (`src/routes/api.followups.ts`): Reminder list and creation endpoints.
+*   `PATCH /api/followups/$id` (`src/routes/api.followups.$id.ts`): Marks follow-up task complete.
+*   `GET /api/analytics` (`src/routes/api.analytics.ts`): Aggregates dashboard analytics.
 
 ---
 
 ## Frontend & State Management
 *   **Zustand Sync Layer (`src/lib/store.ts`)**: Integrated background API sync inside the client store. On app mount in the main layout (`src/components/AppShell.tsx`), `init()` pulls the latest state. Modifying operations perform optimistic UI updates instantly, trigger a background async REST call, and call `refreshLead()` to pull the latest backend-calculated fields.
 *   **Pipeline Alignment**: Standardized lead stages across all components:
-    *   `new`: New lead.
-    *   `contacted`: Lead has been contacted.
-    *   `interested`: Visit/Tour scheduled.
-    *   `qualified`: Visit/Tour completed.
-    *   `negotiation`: Pricing negotiations active.
-    *   `won`: Closed/Booked deal.
-    *   `lost`: Dropped lead.
-    *   *Affected files*: [easy.tsx](file:///c:/Users/Hp/Desktop/gharpay/src/routes/easy.tsx), [ImpactQueue.tsx](file:///c:/Users/Hp/Desktop/gharpay/src/components/impact/ImpactQueue.tsx), [ContactOutcomeChips.tsx](file:///c:/Users/Hp/Desktop/gharpay/src/components/crm10x/ContactOutcomeChips.tsx), [QuotationBuilder.tsx](file:///c:/Users/Hp/Desktop/gharpay/src/components/crm10x/QuotationBuilder.tsx), [atoms.tsx](file:///c:/Users/Hp/Desktop/gharpay/src/components/atoms.tsx).
+    - `new`: New lead.
+    - `contacted`: Lead has been contacted.
+    - `interested`: Visit/Tour scheduled.
+    - `qualified`: Visit/Tour completed.
+    - `negotiation`: Pricing negotiations active.
+    - `won`: Closed/Booked deal.
+    - `lost`: Dropped lead.
+    - *Affected files*: `src/routes/easy.tsx`, `src/components/impact/ImpactQueue.tsx`, `src/components/crm10x/ContactOutcomeChips.tsx`, `src/components/crm10x/QuotationBuilder.tsx`, `src/components/atoms.tsx`.
 
 ---
 
 ## Analytics
-*   **aggregated Metrics Dashboard (`src/routes/index.tsx`)**: Replaced hardcoded counters with an aggregated metrics panel showing:
+*   **Aggregated Metrics Dashboard (`src/routes/index.tsx`)**: Replaced hardcoded counters with an aggregated metrics panel showing:
     - **Total Leads**: Number of registered leads in database.
     - **Active Leads**: Leads not in `won` or `lost` stages.
     - **Qualified Leads**: Leads currently in `qualified` stage.
@@ -79,16 +99,23 @@ API routes are implemented as TanStack Route files utilizing the modern `createF
 ---
 
 ## Technical Decisions
-1.  **JSON Datastore vs SQLite/Cloudflare D1**: In TanStack Start (Vinxi/Vite) edge-bundling setups on Windows, native SQLite bindings (such as `better-sqlite3`) frequently encounter permission errors (`EPERM`) and environment incompatibilities during builds. A sequential-queue JSON datastore was adopted to ensure build compatibility and database reliability.
+1.  **JSON Datastore Selection**: A lightweight JSON datastore was selected to keep the assignment self-contained and avoid introducing external infrastructure or credentials while still demonstrating persistence through a clean repository abstraction.
 2.  **Optimistic UI Updates**: Network latency is masked by immediately writing actions to the local Zustand store. When the server response resolves, the client is refreshed with the exact database-calculated parameters, preserving user responsiveness.
-3.  **Controller → Service → Repository**: Avoids duplicate database querying code and simplifies moving business logic away from router-specific code.
+3.  **Controller → Service → Repository Pattern**: Decoupling transportation (HTTP controllers), business logic (services), and data persistence (repositories) avoids duplicate database querying code and simplifies moving business logic away from router-specific code.
 4.  **Zod Schema Validation**: Controllers validate all payloads (e.g., Lead update patch, Activity creation inputs, FollowUp parameters) against Zod schemas prior to calling services, rejecting malformed requests at the network perimeter.
 5.  **Buffered Concurrent Writes**: An asynchronous sequential processing queue (`Promise.resolve()`) forces database writes to execute in sequence, preventing simultaneous file access from causing file corruption.
 
 ---
 
+## Design Tradeoffs
+*   **Simplicity Over Infrastructure**: The implementation prioritizes simplicity and maintainability over infrastructure complexity. Using a JSON-backed datastore allowed the application to remain self-contained while still demonstrating repository abstraction, persistence, validation, and business logic separation.
+*   **Replaceable Storage**: The architecture intentionally keeps the persistence layer replaceable so that migrating to SQLite, Cloudflare D1, or PostgreSQL would require minimal changes outside the repository layer.
+*   **Extensibility**: The architecture was intentionally designed so additional CRM modules (tasks, bookings, notifications, users, audit logs, etc.) can be added without significant refactoring.
+
+---
+
 ## Build & Deployment
-- Production compilation via `npm run build` succeeds locally.
+- The project builds successfully using the standard production build process (`npm run build`).
 - Codebase has been fully committed and pushed to the destination remote: `https://github.com/Rithvik-krishna/gharpayy.git`.
 
 ---
@@ -106,8 +133,9 @@ API routes are implemented as TanStack Route files utilizing the modern `createF
 3.  **Audit Logs & Caching**: Add table-level audit tracking for stage updates and integrate Redis for performance metrics caching.
 4.  **Automated Tests**: Implement Jest unit tests for the health score formula and Playwright integration tests for user workflows.
 5.  **Pagination & Background Jobs**: Set up cursor-based pagination for lead searches, and configure background chron tasks to compute daily analytics summaries.
+6.  **CI/CD Pipelines**: Hardcode automated unit testing and build checks into actions running on pushes to main.
 
 ---
 
-## Evolution of the Application
-The CRM evolved from a mock frontend dashboard into a server-backed application. By mapping the database structures to the preexisting TypeScript models, we preserved the frontend UI layouts while adding durability. Refactoring deprecated router APIs into modern `createFileRoute` server handlers allowed us to build the backend logic directly within the TanStack Start framework, eliminating compilation conflicts and providing type-safety.
+## Project Outcome
+The CRM evolved from a mock frontend dashboard into a server-backed application. By mapping the database structures to the preexisting TypeScript models, we preserved the frontend UI layouts while adding durability. Refactoring deprecated router APIs into modern `createFileRoute` server handlers allowed us to build the backend logic directly within the TanStack Start framework, eliminating compilation conflicts and providing type-safety. The project emphasizes maintainability by isolating presentation logic, business rules, persistence, and transport concerns into separate layers, reducing coupling between components.
